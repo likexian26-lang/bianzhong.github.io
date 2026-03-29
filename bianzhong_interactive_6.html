@@ -1,0 +1,337 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>编钟 · 音乐与物理</title>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@300;400;600&family=Cinzel:wght@400;600&display=swap" rel="stylesheet">
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#0e0a06;
+  --gold:#c49a3c;--gold-bright:#f5dfa0;--gold-dim:#8a6a3a;
+  --text:#f0e6c8;--text-sec:#b8a070;--text-dim:#6a5030;
+  --panel:rgba(28,16,6,.72);--panel-b:rgba(196,154,60,.22);
+  --patina:#4a6e5a;--patina-l:#6b9e82;
+}
+html,body{width:100%;height:100%;background:var(--bg);color:var(--text);font-family:'Noto Serif SC',serif;overflow:hidden}
+body::before{content:'';position:fixed;inset:0;background-image:url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.04'/%3E%3C/svg%3E");pointer-events:none;z-index:0;opacity:.4}
+body::after{content:'';position:fixed;inset:18px;border:1px solid rgba(196,154,60,.18);pointer-events:none;z-index:1}
+
+#slides{position:relative;z-index:2;width:100vw;height:100vh;overflow:hidden}
+.slide{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;padding:22px 44px 52px;transition:transform .5s cubic-bezier(.77,0,.18,1),opacity .5s}
+.slide.prev{transform:translateX(-100%);opacity:0;pointer-events:none}
+.slide.next{transform:translateX(100%);opacity:0;pointer-events:none}
+.slide.active{transform:translateX(0);opacity:1}
+
+.eyebrow{font-family:'Cinzel',serif;font-size:10px;letter-spacing:.22em;color:var(--gold);text-transform:uppercase;opacity:.8;margin-bottom:3px;text-align:center}
+h1{font-size:clamp(18px,2.6vw,30px);font-weight:300;letter-spacing:.12em;color:var(--gold-bright);line-height:1.2;text-align:center}
+h1 em{font-style:normal;color:var(--gold);font-weight:600}
+.divider{width:180px;height:1px;background:linear-gradient(90deg,transparent,var(--gold),transparent);margin:7px auto;opacity:.5}
+
+#nav{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);z-index:10;display:flex;align-items:center;gap:14px}
+.dot{width:7px;height:7px;border-radius:50%;border:.5px solid var(--gold);opacity:.4;cursor:pointer;transition:all .25s}
+.dot.on{opacity:1;background:var(--gold)}
+.nav-btn{background:none;border:none;color:var(--gold);font-size:20px;cursor:pointer;opacity:.45;padding:2px 6px;transition:opacity .2s;font-family:serif;line-height:1}
+.nav-btn:hover{opacity:1}
+
+.panel{background:var(--panel);border:.5px solid var(--panel-b);border-radius:10px;padding:14px 20px;position:relative}
+.panel-label{font-size:10px;letter-spacing:.18em;color:var(--gold);text-transform:uppercase;margin-bottom:8px;opacity:.7}
+
+button{font-family:'Noto Serif SC',serif;font-size:12px;padding:5px 14px;border-radius:5px;border:.5px solid rgba(196,154,60,.4);background:rgba(196,154,60,.08);color:var(--text-sec);cursor:pointer;transition:all .18s;letter-spacing:.04em}
+button:hover{background:rgba(196,154,60,.18);color:var(--gold-bright)}
+button.active{background:rgba(196,154,60,.22);color:var(--gold-bright);border-color:var(--gold)}
+#melody-btn{border-color:var(--patina);color:var(--patina-l)}
+#melody-btn:hover{background:rgba(74,110,90,.2)}
+#melody-btn.playing{background:rgba(74,110,90,.25)}
+
+.freq-badge{font-size:13px;padding:4px 16px;border-radius:20px;letter-spacing:.06em;opacity:0;transition:opacity .3s}
+.freq-badge.show{opacity:1}
+.freq-badge.red{background:rgba(200,64,64,.18);color:#e87070;border:.5px solid rgba(200,64,64,.4)}
+.freq-badge.blue{background:rgba(64,128,192,.18);color:#70aee8;border:.5px solid rgba(64,128,192,.4)}
+
+@keyframes swing{0%,100%{transform:rotate(0deg)}20%{transform:rotate(-7deg)}40%{transform:rotate(6deg)}60%{transform:rotate(-3deg)}80%{transform:rotate(2deg)}}
+@keyframes ellDeform1{0%,100%{rx:130;ry:88}50%{rx:158;ry:65}}
+@keyframes ellDeform2{0%,100%{rx:130;ry:88}50%{rx:98;ry:116}}
+.bell-group{transform-origin:50% 0;cursor:pointer}
+.ringing{animation:swing .65s ease-out}
+.mode1 #dual-ell{animation:ellDeform1 .48s ease-in-out 3}
+.mode2 #dual-ell{animation:ellDeform2 .48s ease-in-out 3}
+
+/* Slide 1 */
+#s1 .content{flex:1;display:flex;flex-direction:column;gap:10px;width:100%;max-width:1300px;min-height:0}
+#s1 .bells-panel{flex:1;min-height:0}
+#bells-svg{width:100%;display:block}
+.btn-row{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:8px}
+.formula-grid{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px}
+.fcrd{background:rgba(28,16,6,.6);border:.5px solid rgba(196,154,60,.18);border-radius:8px;padding:10px 14px}
+.fcrd .lbl{font-size:10px;letter-spacing:.12em;color:var(--gold);text-transform:uppercase;margin-bottom:4px;opacity:.7}
+.fcrd .val{font-size:16px;font-weight:600;color:var(--gold-bright);letter-spacing:.06em}
+.fcrd .sub{font-size:11px;color:var(--text-sec);margin-top:4px;line-height:1.5}
+
+/* Slide 2 */
+#s2 .content{flex:1;display:flex;flex-direction:column;width:100%;max-width:1300px;min-height:0}
+.mode-row{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px}
+.freq-row{display:flex;gap:12px;justify-content:center;margin-top:8px}
+.explain-card{background:var(--panel);border:.5px solid var(--panel-b);border-radius:10px;padding:16px 20px;font-size:13px;color:var(--text-sec);line-height:1.85}
+.explain-card h3{font-size:12px;font-weight:600;color:var(--gold);letter-spacing:.1em;text-transform:uppercase;margin-bottom:10px}
+.explain-card p{margin-bottom:7px}
+.hi{color:var(--gold-bright);font-weight:600}
+</style>
+</head>
+<body>
+<div id="slides">
+
+  <!-- Slide 1 -->
+  <div class="slide active" id="s1">
+    <div class="eyebrow">曾侯乙编钟 · 约公元前 433 年</div>
+    <h1>钟体大小与<em>音高</em></h1>
+    <div class="divider"></div>
+    <div class="content">
+      <div class="panel bells-panel">
+        <div class="panel-label">点击敲击 · 键盘 1–9 对应前九口 · 0 对应第十口</div>
+        <svg id="bells-svg" viewBox="0 0 680 210"></svg>
+        <div class="btn-row">
+          <button id="melody-btn" onclick="playMelody()">▶ 播放《东方红》开头</button>
+          <button id="stop-btn" onclick="stopMelody()" style="display:none">■ 停止</button>
+          <span style="font-size:11px;color:var(--text-dim);margin-left:6px">← 大钟低沉　小钟高亢 →</span>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- Slide 2 -->
+  <div class="slide next" id="s2">
+    <div class="eyebrow">编钟的绝技</div>
+    <h1>一钟<em>双音</em></h1>
+    <div class="divider"></div>
+    <div class="content">
+      <div class="panel" style="flex:1;display:flex;flex-direction:column">
+          <div class="panel-label">椭圆截面（俯视）— 点击圆点试听</div>
+          <div class="mode-row">
+            <button id="btn-m0" class="active" onclick="setMode(0)">原始截面</button>
+            <button id="btn-m1" onclick="setMode(1)">正鼓位（短轴振动）</button>
+            <button id="btn-m2" onclick="setMode(2)">侧鼓位（长轴振动）</button>
+          </div>
+          <svg id="dual-svg" viewBox="0 0 680 340" style="flex:1;width:100%;display:block"></svg>
+          <div class="freq-row">
+            <div class="freq-badge red" id="fb1">正鼓音 · G3 · 196 Hz</div>
+            <div class="freq-badge blue" id="fb2">侧鼓音 · B♭3 · 233 Hz　小三度 ↑</div>
+          </div>
+        </div>
+    </div>
+  </div>
+</div>
+
+<div id="nav">
+  <button class="nav-btn" onclick="go(-1)">←</button>
+  <div class="dot on" onclick="goTo(0)"></div>
+  <div class="dot" onclick="goTo(1)"></div>
+  <button class="nav-btn" onclick="go(1)">→</button>
+</div>
+
+<script>
+// Nav
+let cur=0;
+const slides=document.querySelectorAll('.slide');
+const dots=document.querySelectorAll('.dot');
+function goTo(n){
+  if(n<0||n>=slides.length||n===cur)return;
+  slides[cur].classList.remove('active');
+  slides[cur].classList.add(n>cur?'prev':'next');
+  slides[n].classList.remove('prev','next');
+  slides[n].classList.add('active');
+  dots[cur].classList.remove('on');dots[n].classList.add('on');
+  cur=n;
+}
+function go(d){goTo(cur+d)}
+
+// Audio
+let actx;
+function ac(){if(!actx)actx=new(window.AudioContext||window.webkitAudioContext)();return actx}
+function playTone(freq,dur=1.1,when=0){
+  const a=ac(),t=a.currentTime+when;
+  [[freq,'triangle',.32],[freq*2,'sine',.11],[freq*.5,'sine',.06]].forEach(([f,type,g])=>{
+    const o=a.createOscillator(),gn=a.createGain();
+    o.connect(gn);gn.connect(a.destination);
+    o.type=type;o.frequency.value=f;
+    gn.gain.setValueAtTime(.001,t);
+    gn.gain.exponentialRampToValueAtTime(g,t+.012);
+    gn.gain.exponentialRampToValueAtTime(.001,t+dur);
+    o.start(t);o.stop(t+dur+.05);
+  });
+}
+
+// Bells
+const bells=[
+  {cx:28,  w:74, h:116,label:'G3',freq:196,jianpu:'5',dot:-1},
+  {cx:96,  w:68, h:107,label:'A3',freq:220,jianpu:'6',dot:-1},
+  {cx:164, w:62, h:98, label:'B3',freq:247,jianpu:'7',dot:-1},
+  {cx:232, w:57, h:89, label:'C4',freq:262,jianpu:'1',dot: 0},
+  {cx:300, w:51, h:80, label:'D4',freq:294,jianpu:'2',dot: 0},
+  {cx:368, w:46, h:72, label:'E4',freq:330,jianpu:'3',dot: 0},
+  {cx:436, w:41, h:64, label:'G4',freq:392,jianpu:'5',dot: 0},
+  {cx:504, w:36, h:56, label:'A4',freq:440,jianpu:'6',dot: 0},
+  {cx:572, w:31, h:49, label:'C5',freq:523,jianpu:'1',dot: 1},
+  {cx:640, w:27, h:43, label:'D5',freq:587,jianpu:'2',dot: 1},
+];
+
+function drawBells(){
+  const svg=document.getElementById('bells-svg');
+  const NS='http://www.w3.org/2000/svg';
+  function el(tag,attrs){const e=document.createElementNS(NS,tag);for(const[k,v]of Object.entries(attrs))e.setAttribute(k,v);return e}
+  const defs=el('defs',{});
+  const mk=el('marker',{id:'arr2',viewBox:'0 0 10 10',refX:'8',refY:'5',markerWidth:'5',markerHeight:'5',orient:'auto-start-reverse'});
+  mk.appendChild(el('path',{d:'M2 1L8 5L2 9',fill:'none',stroke:'context-stroke','stroke-width':'1.5','stroke-linecap':'round','stroke-linejoin':'round'}));
+  defs.appendChild(mk);svg.appendChild(defs);
+  const bronzes=['#4e3610','#5a3e14','#6b4a1a','#7a5520','#886025','#966b2a','#a47830','#b08235','#ba8c40','#c49a3c'];
+  bells.forEach((b,i)=>{
+    const g=document.createElementNS(NS,'g');
+    g.classList.add('bell-group');g.id='bg'+i;
+    g.style.transformOrigin=b.cx+'px 10px';
+    g.addEventListener('click',()=>ringBell(i));
+    const by=18,bw=b.w,bh=b.h,tw=bw*.68,tx=b.cx-tw/2;
+    g.appendChild(el('rect',{x:b.cx-3,y:4,width:6,height:14,rx:2,fill:'#8B6914',opacity:'.9'}));
+    g.appendChild(el('path',{
+      d:`M${tx},${by} L${tx+tw},${by} Q${tx+tw+8},${by+bh*.5} ${b.cx+bw/2},${by+bh} L${b.cx-bw/2},${by+bh} Q${tx-8},${by+bh*.5} ${tx},${by} Z`,
+      fill:bronzes[i],stroke:'#4a2e08','stroke-width':'1'
+    }));
+    g.appendChild(el('path',{d:`M${tx+tw*.15},${by+4} L${tx+tw*.6},${by+4}`,stroke:'rgba(245,220,150,.25)','stroke-width':'1.5','stroke-linecap':'round',fill:'none'}));
+    [.3,.58].forEach(frac=>{
+      const yy=by+bh*frac,hw=tw/2+(bw/2-tw/2)*frac+2;
+      g.appendChild(el('line',{x1:b.cx-hw,y1:yy,x2:b.cx+hw,y2:yy,stroke:'#4a2e08','stroke-width':'1.2',opacity:'.6'}));
+    });
+    const lbl=el('text',{x:b.cx,y:by+bh+14,'text-anchor':'middle',fill:'#c49a3c','font-size':'12','font-family':'Noto Serif SC, serif'});
+    lbl.textContent=b.label;g.appendChild(lbl);
+    const jy=by+bh+27;
+    if(b.dot===1)g.appendChild(el('circle',{cx:b.cx,cy:jy-13,r:'1.5',fill:'#c49a3c',opacity:'.85'}));
+    const jlbl=el('text',{x:b.cx,y:jy,'text-anchor':'middle',fill:'#c49a3c','font-size':'13','font-family':'Noto Serif SC, serif','font-weight':'500'});
+    jlbl.textContent=b.jianpu;g.appendChild(jlbl);
+    if(b.dot===-1)g.appendChild(el('circle',{cx:b.cx,cy:jy+5,r:'1.5',fill:'#c49a3c',opacity:'.85'}));
+    const flbl=el('text',{x:b.cx,y:by+bh+41,'text-anchor':'middle',fill:'#8a6a3a','font-size':'10','font-family':'Noto Serif SC, serif'});
+    flbl.textContent=b.freq+'Hz';g.appendChild(flbl);
+    svg.appendChild(g);
+  });
+}
+
+function ringBell(i){
+  if(i>=bells.length)return;
+  playTone(bells[i].freq);
+  const g=document.getElementById('bg'+i);
+  g.classList.remove('ringing');void g.offsetWidth;g.classList.add('ringing');
+  setTimeout(()=>g.classList.remove('ringing'),700);
+  const NS='http://www.w3.org/2000/svg';
+  const svg=document.getElementById('bells-svg');
+  const b=bells[i];
+  const c=document.createElementNS(NS,'circle');
+  c.setAttribute('cx',b.cx);c.setAttribute('cy',18+b.h/2);
+  c.setAttribute('r','4');c.setAttribute('fill','none');
+  c.setAttribute('stroke','rgba(196,154,60,.6)');c.setAttribute('stroke-width','1.5');
+  svg.appendChild(c);
+  let r=4,op=.8;
+  (function anim(){r+=2.2;op-=.05;if(op<=0){c.remove();return}
+    c.setAttribute('r',r);c.setAttribute('stroke-opacity',op);requestAnimationFrame(anim);
+  })();
+}
+
+// Melody
+const mNotes=[392,392,440,392,523,294,392,392,440,392,587,523];
+const mDurs=[.4,.4,.4,.4,.8,.8,.4,.4,.4,.4,.8,.8];
+let melPlaying=false,melTimers=[];
+function playMelody(){
+  if(melPlaying)return;melPlaying=true;
+  document.getElementById('melody-btn').classList.add('playing');
+  document.getElementById('stop-btn').style.display='';
+  let t=0;
+  mNotes.forEach((f,i)=>{
+    melTimers.push(setTimeout(()=>{
+      if(!melPlaying)return;
+      playTone(f,mDurs[i]*.9);
+      bells.forEach((b,bi)=>{const g=document.getElementById('bg'+bi);if(g)g.style.opacity=Math.abs(b.freq-f)<30?'1':'.4'});
+      if(i===mNotes.length-1)setTimeout(stopMelody,mDurs[i]*1000+300);
+    },t*1000));
+    t+=mDurs[i];
+  });
+}
+function stopMelody(){
+  melPlaying=false;melTimers.forEach(clearTimeout);melTimers=[];
+  document.getElementById('melody-btn').classList.remove('playing');
+  document.getElementById('stop-btn').style.display='none';
+  bells.forEach((_,bi)=>{const g=document.getElementById('bg'+bi);if(g)g.style.opacity='1'});
+}
+
+// Dual tone
+function drawDual(){
+  const NS='http://www.w3.org/2000/svg';
+  const svg=document.getElementById('dual-svg');
+  function el(tag,attrs){const e=document.createElementNS(NS,tag);for(const[k,v]of Object.entries(attrs))e.setAttribute(k,v);return e}
+  const defs=el('defs',{});
+  const m=el('marker',{id:'darr',viewBox:'0 0 10 10',refX:'8',refY:'5',markerWidth:'5',markerHeight:'5',orient:'auto-start-reverse'});
+  m.appendChild(el('path',{d:'M2 1L8 5L2 9',fill:'none',stroke:'context-stroke','stroke-width':'1.5','stroke-linecap':'round','stroke-linejoin':'round'}));
+  defs.appendChild(m);svg.appendChild(defs);
+  // cx=340 cy=175, rx=130 ry=88
+  svg.appendChild(el('ellipse',{id:'dual-ell',cx:340,cy:175,rx:130,ry:88,fill:'none',stroke:'#b8873a','stroke-width':'34',opacity:'.75'}));
+  svg.appendChild(el('ellipse',{cx:340,cy:175,rx:113,ry:71,fill:'#0e0a06',stroke:'none'}));
+  const a1=el('g',{id:'dualArr1',opacity:'0',style:'transition:opacity .3s'});
+  a1.appendChild(el('line',{x1:340,y1:86,x2:340,y2:116,stroke:'#c84040','stroke-width':'2.5','marker-end':'url(#darr)'}));
+  a1.appendChild(el('line',{x1:340,y1:264,x2:340,y2:234,stroke:'#c84040','stroke-width':'2.5','marker-end':'url(#darr)'}));
+  const t1=el('text',{x:192,y:175,'text-anchor':'middle',fill:'#c84040','font-size':'15','font-family':'Noto Serif SC, serif'});
+  t1.textContent='短轴压缩';a1.appendChild(t1);svg.appendChild(a1);
+  const a2=el('g',{id:'dualArr2',opacity:'0',style:'transition:opacity .3s'});
+  a2.appendChild(el('line',{x1:470,y1:175,x2:440,y2:175,stroke:'#4080c0','stroke-width':'2.5','marker-end':'url(#darr)'}));
+  a2.appendChild(el('line',{x1:210,y1:175,x2:240,y2:175,stroke:'#4080c0','stroke-width':'2.5','marker-end':'url(#darr)'}));
+  const t2=el('text',{x:340,y:316,'text-anchor':'middle',fill:'#4080c0','font-size':'15','font-family':'Noto Serif SC, serif'});
+  t2.textContent='长轴压缩';a2.appendChild(t2);svg.appendChild(a2);
+  const sp1=el('g',{style:'cursor:pointer'});sp1.addEventListener('click',()=>setMode(1));
+  sp1.appendChild(el('circle',{cx:340,cy:86,r:14,fill:'#c84040',opacity:'.9'}));
+  const st1=el('text',{x:340,y:62,'text-anchor':'middle',fill:'#c84040','font-size':'14','font-family':'Noto Serif SC, serif'});
+  st1.textContent='正鼓位';sp1.appendChild(st1);svg.appendChild(sp1);
+  const sp2=el('g',{style:'cursor:pointer'});sp2.addEventListener('click',()=>setMode(2));
+  sp2.appendChild(el('circle',{cx:470,cy:175,r:14,fill:'#4080c0',opacity:'.9'}));
+  const st2=el('text',{x:506,y:179,'text-anchor':'start',fill:'#4080c0','font-size':'14','font-family':'Noto Serif SC, serif'});
+  st2.textContent='侧鼓位';sp2.appendChild(st2);svg.appendChild(sp2);
+  const al=el('text',{x:340,y:22,'text-anchor':'middle',fill:'rgba(196,154,60,.35)','font-size':'13','font-family':'Noto Serif SC, serif'});
+  al.textContent='↕ 短轴';svg.appendChild(al);
+  const al2=el('text',{x:618,y:179,'text-anchor':'start',fill:'rgba(196,154,60,.35)','font-size':'13','font-family':'Noto Serif SC, serif'});
+  al2.textContent='→ 长轴';svg.appendChild(al2);
+}
+
+function setMode(m){
+  [0,1,2].forEach(i=>document.getElementById('btn-m'+i).classList.toggle('active',i===m));
+  document.getElementById('dualArr1').style.opacity=m===1?'1':'0';
+  document.getElementById('dualArr2').style.opacity=m===2?'1':'0';
+  document.getElementById('fb1').classList.toggle('show',m===1);
+  document.getElementById('fb2').classList.toggle('show',m===2);
+  const dsvg=document.getElementById('dual-svg');
+  dsvg.classList.remove('mode1','mode2');
+  if(m===1){dsvg.classList.add('mode1');playTone(196,1.2)}
+  if(m===2){dsvg.classList.add('mode2');playTone(233,1.2)}
+}
+
+// Keyboard
+document.addEventListener('keydown',e=>{
+  if(e.key==='ArrowRight'||e.key==='PageDown'){e.preventDefault();go(1)}
+  if(e.key==='ArrowLeft'||e.key==='PageUp'){e.preventDefault();go(-1)}
+  if(e.key==='f'||e.key==='F'){
+    if(!document.fullscreenElement)document.documentElement.requestFullscreen?.();
+    else document.exitFullscreen?.();
+  }
+  if(cur===0){
+    if(e.key>='1'&&e.key<='9')ringBell(parseInt(e.key)-1);
+    if(e.key==='0')ringBell(9);
+    if(e.key==='m'||e.key==='M')playMelody();
+    if(e.key==='Escape')stopMelody();
+  }
+  if(cur===1){
+    if(e.key==='z'||e.key==='Z')setMode(0);
+    if(e.key==='q'||e.key==='Q')setMode(1);
+    if(e.key==='w'||e.key==='W')setMode(2);
+  }
+});
+
+drawBells();
+drawDual();
+</script>
+</body>
+</html>
